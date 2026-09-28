@@ -157,3 +157,61 @@ test('API: one-time and repeating schedules', async () => {
   assert.equal(re.status, 400);
   await t.close();
 });
+
+test('editing: any field can change, full consistency is re-checked', async () => {
+  const t = await startApp();
+  const token = await t.login();
+  const created = await t.request('/api/automations', {
+    method: 'POST', token,
+    body: { title: 'מזגן', deviceId: 'dev1234', type: 'ac', action: 'turn_on', time: '22:00', days: [1], temp: 24, mode: 0 },
+  });
+  const id = created.json.automation.id;
+
+  // Only the temperature changes; everything else (title, days, type…) is carried over.
+  const patched = await t.request(`/api/automations/${id}`, { method: 'PATCH', token, body: { temp: 19 } });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.json.automation.temp, 19);
+  assert.equal(patched.json.automation.title, 'מזגן');
+  assert.deepEqual(patched.json.automation.days, [1]);
+
+  // A "device" (switch) has no place for temp/mode, so switching type must drop them.
+  const asSwitch = await t.request(`/api/automations/${id}`, { method: 'PATCH', token, body: { type: 'switch' } });
+  assert.equal(asSwitch.status, 200);
+  assert.equal(asSwitch.json.automation.temp, undefined);
+
+  await t.close();
+});
+
+test('editing an interval schedule re-validates the window as a whole', async () => {
+  const t = await startApp();
+  const token = await t.login();
+  const created = await t.request('/api/automations', {
+    method: 'POST', token,
+    body: { title: 'לילה', deviceId: 'dev1234', type: 'switch', time: '23:00', kind: 'interval', endTime: '06:00', everyMinutes: 60, durationMinutes: 20, days: [0, 1, 2, 3, 4, 5, 6] },
+  });
+  const id = created.json.automation.id;
+
+  // Shrinking the gap below the pulse length must fail, not silently save an inconsistent schedule.
+  const bad = await t.request(`/api/automations/${id}`, { method: 'PATCH', token, body: { everyMinutes: 15 } });
+  assert.equal(bad.status, 400);
+
+  const ok = await t.request(`/api/automations/${id}`, { method: 'PATCH', token, body: { everyMinutes: 30, durationMinutes: 10 } });
+  assert.equal(ok.status, 200);
+  await t.close();
+});
+
+test('editing a one-time schedule to a past date/time is rejected', async () => {
+  const t = await startApp();
+  const token = await t.login();
+  const created = await t.request('/api/automations', {
+    method: 'POST', token,
+    body: { title: 'פעם אחת', deviceId: 'dev1234', type: 'switch', time: '23:00', kind: 'once', date: '2099-01-01' },
+  });
+  const id = created.json.automation.id;
+  const bad = await t.request(`/api/automations/${id}`, { method: 'PATCH', token, body: { date: '2020-01-01' } });
+  assert.equal(bad.status, 400);
+  // Editing something unrelated on an untouched (still-future) schedule keeps working.
+  const ok = await t.request(`/api/automations/${id}`, { method: 'PATCH', token, body: { title: 'שם חדש' } });
+  assert.equal(ok.status, 200);
+  await t.close();
+});

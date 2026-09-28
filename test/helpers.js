@@ -3,6 +3,7 @@
 const { Store } = require('../lib/store');
 const { createAuth } = require('../lib/auth');
 const { createApp } = require('../lib/app');
+const { createLog } = require('../lib/log');
 const loadConfig = require('../lib/config');
 
 const silent = { log() {}, warn() {}, error() {} };
@@ -65,6 +66,7 @@ async function startApp({ store, tuya } = {}) {
   const config = testConfig();
   store = store || (await memoryStore().init());
   tuya = tuya || fakeTuya();
+  const log = createLog(store);
   const auth = createAuth({
     config,
     googleClient: fakeGoogle({
@@ -73,7 +75,7 @@ async function startApp({ store, tuya } = {}) {
       unverified: { email: 'me@example.com', email_verified: false },
     }),
   });
-  const app = createApp({ config, store, tuya, auth, logger: silent });
+  const app = createApp({ config, store, tuya, auth, log, logger: silent });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -91,7 +93,7 @@ async function startApp({ store, tuya } = {}) {
   };
 
   const login = async () => (await request('/api/auth/google', { method: 'POST', body: { credential: 'good' } })).json.token;
-  return { request, login, store, tuya, config, close: () => new Promise((r) => server.close(r)) };
+  return { request, login, store, tuya, config, log, close: () => new Promise((r) => server.close(r)) };
 }
 
 module.exports = { silent, testConfig, memoryStore, fakeTuya, startApp };

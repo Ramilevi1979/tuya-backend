@@ -6,6 +6,7 @@ const { TuyaContext } = require('@tuya/tuya-connector-nodejs');
 
 const loadConfig = require('./lib/config');
 const { createStore } = require('./lib/store');
+const { createLog } = require('./lib/log');
 const { createTuyaService } = require('./lib/tuya');
 const { createAuth } = require('./lib/auth');
 const { createScheduler } = require('./lib/scheduler');
@@ -23,6 +24,7 @@ async function main() {
 
   const store = createStore(config);
   await store.init();
+  const log = createLog(store);
   console.log(`💾 אחסון: ${store.backend.name}, ${store.state.automations.length} תזמונים נטענו`);
 
   const tuya = createTuyaService({
@@ -37,9 +39,9 @@ async function main() {
 
   const auth = createAuth({ config });
   const scheduler = createScheduler({
-    store, tuya, timeZone: config.timeZone, graceMinutes: config.graceMinutes,
+    store, tuya, timeZone: config.timeZone, graceMinutes: config.graceMinutes, log,
   });
-  const app = createApp({ config, store, tuya, auth });
+  const app = createApp({ config, store, tuya, auth, log });
 
   const server = app.listen(config.port, () => {
     console.log(`🚀 השרת רץ על פורט ${config.port}`);

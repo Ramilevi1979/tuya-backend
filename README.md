@@ -21,3 +21,6 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```bash
 npm test
 ```
+
+## יומן פעילות
+כל פעולה, ידנית או מתזמון, נשמרת. `GET /api/log?limit=100` מחזיר את האחרונות, החדש ראשון. הרשימה מוגבלת ל-200 רשומות; ישנות נמחקות אוטומטית.
