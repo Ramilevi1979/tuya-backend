@@ -62,8 +62,8 @@ function fakeGoogle(payloadByToken) {
   };
 }
 
-async function startApp({ store, tuya } = {}) {
-  const config = testConfig();
+async function startApp({ store, tuya, configOverrides } = {}) {
+  const config = testConfig(configOverrides);
   store = store || (await memoryStore().init());
   tuya = tuya || fakeTuya();
   const log = createLog(store);
